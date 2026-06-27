@@ -90,8 +90,16 @@ export function mapPlace(
 
   const website = place.website?.trim() || null;
   const bucket = classifyBucket(website);
-  const facebook_url = first(place.facebooks);
-  const instagram_url = first(place.instagrams);
+  // Backfill FB/IG from the website field when that's where the social link
+  // lives, so a social-only listing routes to DM (not WhatsApp) and the
+  // "Open Facebook/Instagram" action works. WhatsApp is then reserved for
+  // leads whose only contact is a phone number.
+  const facebook_url =
+    first(place.facebooks) ||
+    (website && /facebook\.com/i.test(website) ? website : null);
+  const instagram_url =
+    first(place.instagrams) ||
+    (website && /instagram\.com/i.test(website) ? website : null);
   const email = first(place.emails);
   const phone = place.phoneUnformatted || place.phone || null;
   const country = ctx.country;
