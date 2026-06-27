@@ -6,6 +6,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ScrapeSync } from "@/components/scrape-sync";
 
 type Scrape = Tables<"scrapes">;
 
@@ -42,12 +43,17 @@ export function ScrapeHistory({ scrapes }: { scrapes: Scrape[] }) {
                     : ""}
                 </div>
               </div>
-              <Badge
-                variant="secondary"
-                className={STATUS_BADGE[s.status ?? "queued"]}
-              >
-                {s.status}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Badge
+                  variant="secondary"
+                  className={STATUS_BADGE[s.status ?? "queued"]}
+                >
+                  {s.status}
+                </Badge>
+                {(s.status === "running" || s.status === "queued") && (
+                  <ScrapeSync scrapeId={s.id} status={s.status} />
+                )}
+              </div>
             </div>
           ))
         )}

@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { startScrape } from "@/app/actions";
 import {
   Card,
   CardContent,
@@ -41,13 +43,31 @@ export function ScrapePanel() {
   const [onlyNoWebsite, setOnlyNoWebsite] = useState(true);
   const [includeOutdated, setIncludeOutdated] = useState(false);
   const [source, setSource] = useState("apify");
+  const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
   function start() {
     if (!businessType || !city) {
       toast.error("Business type and city are required");
       return;
     }
-    toast.info("Scraper fires in Phase 3 (Apify integration).");
+    startTransition(async () => {
+      const res = await startScrape({
+        businessType,
+        city,
+        country,
+        source,
+        maxResults,
+        onlyNoWebsite,
+        includeOutdated,
+      });
+      if (res.ok) {
+        toast.success("Scrape started. Results sync when the run finishes.");
+        router.refresh();
+      } else {
+        toast.error(res.error ?? "Failed to start scrape");
+      }
+    });
   }
 
   return (
@@ -140,8 +160,8 @@ export function ScrapePanel() {
           </div>
         </div>
 
-        <Button onClick={start} className="w-full sm:w-auto">
-          Start scrape
+        <Button onClick={start} disabled={pending} className="w-full sm:w-auto">
+          {pending ? "Starting…" : "Start scrape"}
         </Button>
       </CardContent>
     </Card>
