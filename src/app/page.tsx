@@ -1,13 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { StatCards, type Stat } from "@/components/stat-cards";
+import { LeadsTable } from "@/components/leads-table";
+import { ScrapePanel } from "@/components/scrape-panel";
+import { ScrapeHistory } from "@/components/scrape-history";
+import { LEAD_STATUSES, STATUS_LABELS } from "@/lib/constants";
 
 export default async function Home() {
   const supabase = await createClient();
@@ -15,16 +12,44 @@ export default async function Home() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Smoke-test the DB wiring: count rows in each core table.
-  const [{ count: leads }, { count: scrapes }, { count: templates }] =
-    await Promise.all([
-      supabase.from("leads").select("*", { count: "exact", head: true }),
-      supabase.from("scrapes").select("*", { count: "exact", head: true }),
-      supabase.from("templates").select("*", { count: "exact", head: true }),
-    ]);
+  const [{ data: leads }, { data: scrapes }] = await Promise.all([
+    supabase
+      .from("leads")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(500),
+    supabase
+      .from("scrapes")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(8),
+  ]);
+
+  const rows = leads ?? [];
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const isRecent = (d: string | null) =>
+    d ? new Date(d).getTime() >= weekAgo : false;
+
+  const stats: Stat[] = [
+    {
+      key: "total",
+      label: "Total Leads",
+      value: rows.length,
+      delta: rows.filter((l) => isRecent(l.created_at)).length,
+    },
+    ...LEAD_STATUSES.map((s) => {
+      const inStatus = rows.filter((l) => l.status === s);
+      return {
+        key: s,
+        label: STATUS_LABELS[s],
+        value: inStatus.length,
+        delta: inStatus.filter((l) => isRecent(l.created_at)).length,
+      };
+    }),
+  ];
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-8">
+    <main className="mx-auto max-w-6xl space-y-6 p-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Website Lead Machine</h1>
@@ -37,36 +62,17 @@ export default async function Home() {
         </form>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            Phase 1 complete <Badge variant="secondary">scaffold + DB</Badge>
-          </CardTitle>
-          <CardDescription>
-            Next.js 16 · Tailwind v4 · shadcn/ui · Supabase (auth + Postgres).
-            Schema live and reachable.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-3 gap-4 text-sm">
-          <Stat label="leads" value={leads ?? 0} />
-          <Stat label="scrapes" value={scrapes ?? 0} />
-          <Stat label="templates" value={templates ?? 0} />
-        </CardContent>
-      </Card>
+      <StatCards stats={stats} />
 
-      <p className="text-sm text-muted-foreground">
-        Next: Phase 2 — dashboard shell (stat cards, leads table, filters, lead
-        drawer) wired to Supabase with seed rows.
-      </p>
+      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <ScrapePanel />
+        <ScrapeHistory scrapes={scrapes ?? []} />
+      </div>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Leads</h2>
+        <LeadsTable leads={rows} />
+      </section>
     </main>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-lg border p-4">
-      <div className="text-2xl font-semibold">{value}</div>
-      <div className="text-muted-foreground">{label}</div>
-    </div>
   );
 }
