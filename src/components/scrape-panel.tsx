@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { startScrape } from "@/app/actions";
 import {
+  BUSINESS_TYPES,
+  CITIES_BY_COUNTRY,
+  SCRAPE_COUNTRIES,
+} from "@/lib/constants";
+import {
   Card,
   CardContent,
   CardDescription,
@@ -15,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -23,22 +29,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const COUNTRIES = [
-  "UAE",
-  "Saudi Arabia",
-  "Qatar",
-  "Kuwait",
-  "UK",
-  "France",
-  "Germany",
-  "USA",
-  "Canada",
-];
-
 export function ScrapePanel() {
-  const [businessType, setBusinessType] = useState("");
-  const [city, setCity] = useState("");
-  const [country, setCountry] = useState("UAE");
+  const [country, setCountry] = useState<string>("UAE");
+  const [city, setCity] = useState<string>(CITIES_BY_COUNTRY["UAE"][0]);
+  const [types, setTypes] = useState<string[]>(["Restaurant"]);
   const [maxResults, setMaxResults] = useState(120);
   const [onlyNoWebsite, setOnlyNoWebsite] = useState(true);
   const [includeOutdated, setIncludeOutdated] = useState(false);
@@ -46,14 +40,27 @@ export function ScrapePanel() {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
+  const cities = CITIES_BY_COUNTRY[country] ?? [];
+
+  function changeCountry(c: string) {
+    setCountry(c);
+    setCity(CITIES_BY_COUNTRY[c]?.[0] ?? ""); // reset city to that country's first
+  }
+
+  function toggleType(t: string, checked: boolean) {
+    setTypes((prev) =>
+      checked ? [...prev, t] : prev.filter((x) => x !== t),
+    );
+  }
+
   function start() {
-    if (!businessType || !city) {
-      toast.error("Business type and city are required");
+    if (!types.length || !city) {
+      toast.error("Pick at least one business type and a city");
       return;
     }
     startTransition(async () => {
       const res = await startScrape({
-        businessType,
+        businessType: types.join(", "),
         city,
         country,
         source,
@@ -79,33 +86,41 @@ export function ScrapePanel() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* Business types — checklist */}
+        <div className="space-y-2">
+          <Label>
+            Business type(s){" "}
+            <span className="text-muted-foreground">({types.length})</span>
+          </Label>
+          <div className="grid grid-cols-2 gap-2 rounded-lg border p-3 sm:grid-cols-3">
+            {BUSINESS_TYPES.map((t) => {
+              const checked = types.includes(t);
+              return (
+                <label
+                  key={t}
+                  className="flex cursor-pointer items-center gap-2 text-sm"
+                >
+                  <Checkbox
+                    checked={checked}
+                    onCheckedChange={(v) => toggleType(t, Boolean(v))}
+                  />
+                  {t}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="btype">Business type(s)</Label>
-            <Input
-              id="btype"
-              placeholder="restaurants, cafes, salons"
-              value={businessType}
-              onChange={(e) => setBusinessType(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="city">City</Label>
-            <Input
-              id="city"
-              placeholder="Dubai"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-            />
-          </div>
+          {/* Country */}
           <div className="space-y-1.5">
             <Label>Country</Label>
-            <Select value={country} onValueChange={(v) => v && setCountry(v)}>
+            <Select value={country} onValueChange={(v) => v && changeCountry(v)}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {COUNTRIES.map((c) => (
+                {SCRAPE_COUNTRIES.map((c) => (
                   <SelectItem key={c} value={c}>
                     {c}
                   </SelectItem>
@@ -113,6 +128,25 @@ export function ScrapePanel() {
               </SelectContent>
             </Select>
           </div>
+
+          {/* City — depends on country */}
+          <div className="space-y-1.5">
+            <Label>City</Label>
+            <Select value={city} onValueChange={(v) => v && setCity(v)}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select a city" />
+              </SelectTrigger>
+              <SelectContent>
+                {cities.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Source */}
           <div className="space-y-1.5">
             <Label>Source</Label>
             <Select value={source} onValueChange={(v) => v && setSource(v)}>
@@ -126,6 +160,8 @@ export function ScrapePanel() {
               </SelectContent>
             </Select>
           </div>
+
+          {/* Max results */}
           <div className="space-y-1.5">
             <Label htmlFor="max">Max results</Label>
             <Input

@@ -135,3 +135,49 @@ export function regionForCountry(country: string | null | undefined): Region {
 export function complianceForCountry(country: string | null | undefined): ComplianceRule {
   return COMPLIANCE[regionForCountry(country)];
 }
+
+// ---------------------------------------------------------------------------
+// Scrape form options: target countries -> cities, and business types.
+// ---------------------------------------------------------------------------
+export const SCRAPE_COUNTRIES = [
+  "UAE",
+  "Saudi Arabia",
+  "Qatar",
+  "Kuwait",
+  "UK",
+  "France",
+  "Germany",
+  "USA",
+  "Canada",
+] as const;
+
+export const CITIES_BY_COUNTRY: Record<string, string[]> = {
+  UAE: ["Dubai", "Abu Dhabi", "Sharjah", "Ajman", "Al Ain", "Ras Al Khaimah", "Fujairah"],
+  "Saudi Arabia": ["Riyadh", "Jeddah", "Mecca", "Medina", "Dammam", "Khobar", "Tabuk"],
+  Qatar: ["Doha", "Al Rayyan", "Al Wakrah", "Al Khor"],
+  Kuwait: ["Kuwait City", "Hawalli", "Salmiya", "Al Ahmadi", "Al Jahra", "Farwaniya"],
+  UK: ["London", "Manchester", "Birmingham", "Leeds", "Glasgow", "Liverpool", "Edinburgh", "Bristol"],
+  France: ["Paris", "Marseille", "Lyon", "Toulouse", "Nice", "Nantes", "Bordeaux"],
+  Germany: ["Berlin", "Munich", "Hamburg", "Frankfurt", "Cologne", "Stuttgart", "Düsseldorf"],
+  USA: ["New York", "Los Angeles", "Chicago", "Houston", "Phoenix", "Miami", "Dallas", "San Francisco"],
+  Canada: ["Toronto", "Vancouver", "Montreal", "Calgary", "Ottawa", "Edmonton"],
+};
+
+export const BUSINESS_TYPES = [
+  "Restaurant",
+  "Cafe",
+  "Bakery",
+  "Barber shop",
+  "Hair salon",
+  "Beauty salon",
+  "Nail salon",
+  "Spa",
+  "Gym",
+  "Florist",
+  "Clothing store",
+  "Grocery store",
+  "Pharmacy",
+  "Dental clinic",
+  "Auto repair",
+  "Pet store",
+] as const;
