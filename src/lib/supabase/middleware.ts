@@ -38,7 +38,8 @@ export async function updateSession(request: NextRequest) {
   const isPublic =
     pathname.startsWith("/login") ||
     pathname.startsWith("/auth") ||
-    pathname.startsWith("/api/webhooks"); // Apify webhook is unauthenticated
+    pathname.startsWith("/api/webhooks") || // Apify webhook is unauthenticated
+    pathname.startsWith("/api/cron"); // Vercel Cron (guarded by its own secret)
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

@@ -1,9 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { StatCards, type Stat } from "@/components/stat-cards";
 import { LeadsTable } from "@/components/leads-table";
 import { ScrapePanel } from "@/components/scrape-panel";
 import { ScrapeHistory } from "@/components/scrape-history";
+import { TemplatesDialog } from "@/components/templates-dialog";
 import { LEAD_STATUSES, STATUS_LABELS } from "@/lib/constants";
 
 export default async function Home() {
@@ -57,11 +59,20 @@ export default async function Home() {
           <h1 className="text-2xl font-semibold">Website Lead Machine</h1>
           <p className="text-sm text-muted-foreground">{user?.email}</p>
         </div>
-        <form action="/auth/signout" method="post">
-          <Button variant="outline" size="sm">
-            Sign out
-          </Button>
-        </form>
+        <div className="flex items-center gap-2">
+          <TemplatesDialog templates={templates ?? []} />
+          <a
+            href="/api/export/leads"
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          >
+            Export CSV
+          </a>
+          <form action="/auth/signout" method="post">
+            <Button variant="outline" size="sm">
+              Sign out
+            </Button>
+          </form>
+        </div>
       </div>
 
       <StatCards stats={stats} />

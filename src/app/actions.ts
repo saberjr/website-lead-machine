@@ -19,6 +19,18 @@ export async function updateLead(
   return { ok: true };
 }
 
+/** Edit a template body (templates editor). */
+export async function updateTemplate(id: string, body: string) {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("templates")
+    .update({ body })
+    .eq("id", id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  return { ok: true };
+}
+
 export interface StartScrapeInput {
   businessType: string; // comma-separated
   city: string;
