@@ -32,13 +32,20 @@ import {
 } from "@/lib/constants";
 
 type Lead = Tables<"leads">;
+type Template = Tables<"templates">;
 
 const TABS: { key: LeadStatus | "all"; label: string }[] = [
   { key: "all", label: "All" },
   ...LEAD_STATUSES.map((s) => ({ key: s, label: STATUS_LABELS[s] })),
 ];
 
-export function LeadsTable({ leads }: { leads: Lead[] }) {
+export function LeadsTable({
+  leads,
+  templates,
+}: {
+  leads: Lead[];
+  templates: Template[];
+}) {
   const [tab, setTab] = useState<LeadStatus | "all">("all");
   const [country, setCountry] = useState<string>("all");
   const [q, setQ] = useState("");
@@ -194,6 +201,7 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
       <LeadDrawer
         key={selected?.id}
         lead={selected}
+        templates={templates}
         open={open}
         onOpenChange={setOpen}
       />

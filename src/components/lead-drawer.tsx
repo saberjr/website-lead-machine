@@ -35,21 +35,31 @@ import {
   type LeadBucket,
   type LeadStatus,
 } from "@/lib/constants";
+import { renderForLead, pickTemplateName } from "@/lib/templates";
 
 type Lead = Tables<"leads">;
+type Template = Tables<"templates">;
 
 export function LeadDrawer({
   lead,
+  templates,
   open,
   onOpenChange,
 }: {
   lead: Lead | null;
+  templates: Template[];
   open: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [notes, setNotes] = useState(lead?.notes ?? "");
+  const [templateName, setTemplateName] = useState(() =>
+    lead ? pickTemplateName(lead) : "",
+  );
+  const [message, setMessage] = useState(() =>
+    lead ? renderForLead(lead, templates, pickTemplateName(lead)) : "",
+  );
 
   if (!lead) return null;
 
@@ -70,10 +80,25 @@ export function LeadDrawer({
 
   const waLink = lead.phone
     ? `https://wa.me/${lead.phone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
-        `Hi ${lead.business_name}, `,
+        message,
       )}`
     : null;
+  const mailtoLink = lead.email
+    ? `mailto:${lead.email}?subject=${encodeURIComponent(
+        `Quick idea for ${lead.business_name}`,
+      )}&body=${encodeURIComponent(message)}`
+    : null;
   const social = lead.facebook_url || lead.instagram_url;
+
+  function changeTemplate(name: string) {
+    setTemplateName(name);
+    if (lead) setMessage(renderForLead(lead, templates, name));
+  }
+
+  function copyMessage() {
+    navigator.clipboard.writeText(message);
+    toast.success("Message copied");
+  }
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -132,10 +157,43 @@ export function LeadDrawer({
 
           <Separator />
 
-          {/* Channel actions */}
-          <div className="space-y-2">
-            <Label>Outreach</Label>
+          {/* Outreach: template + message + per-channel actions */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label>Outreach</Label>
+              {lead.channel && (
+                <span className="text-xs text-muted-foreground">
+                  Suggested:{" "}
+                  {CHANNEL_LABELS[lead.channel as keyof typeof CHANNEL_LABELS] ??
+                    lead.channel}
+                </span>
+              )}
+            </div>
+
+            <Select value={templateName} onValueChange={(v) => v && changeTemplate(v)}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Template" />
+              </SelectTrigger>
+              <SelectContent>
+                {templates.map((t) => (
+                  <SelectItem key={t.id} value={t.name ?? t.id}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              rows={8}
+              className="text-sm"
+            />
+
             <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={copyMessage}>
+                Copy message
+              </Button>
               {waLink && (
                 <a
                   href={waLink}
@@ -143,7 +201,15 @@ export function LeadDrawer({
                   rel="noopener noreferrer"
                   className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
                 >
-                  Open WhatsApp
+                  WhatsApp
+                </a>
+              )}
+              {mailtoLink && (
+                <a
+                  href={mailtoLink}
+                  className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+                >
+                  Email
                 </a>
               )}
               {social && (
@@ -156,21 +222,9 @@ export function LeadDrawer({
                   Open {lead.facebook_url ? "Facebook" : "Instagram"}
                 </a>
               )}
-              {lead.email && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    navigator.clipboard.writeText(lead.email!);
-                    toast.success("Email copied");
-                  }}
-                >
-                  Copy email
-                </Button>
-              )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Templates &amp; one-click copy land in Phase 4.
+              Edit the message before sending. [Your Name] is left for you to fill.
             </p>
           </div>
 

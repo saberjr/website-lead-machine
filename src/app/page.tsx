@@ -12,18 +12,20 @@ export default async function Home() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [{ data: leads }, { data: scrapes }] = await Promise.all([
-    supabase
-      .from("leads")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(500),
-    supabase
-      .from("scrapes")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(8),
-  ]);
+  const [{ data: leads }, { data: scrapes }, { data: templates }] =
+    await Promise.all([
+      supabase
+        .from("leads")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(500),
+      supabase
+        .from("scrapes")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(8),
+      supabase.from("templates").select("*").order("name"),
+    ]);
 
   const rows = leads ?? [];
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -71,7 +73,7 @@ export default async function Home() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Leads</h2>
-        <LeadsTable leads={rows} />
+        <LeadsTable leads={rows} templates={templates ?? []} />
       </section>
     </main>
   );
