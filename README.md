@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Website Lead Machine
 
-## Getting Started
+Lead-gen CRM that finds local businesses **without a website** (GCC / EU / USA / Canada), classifies them, and routes each to the best outreach channel (email / FB-IG DM / WhatsApp). Built from `website-lead-machine-spec.md`.
 
-First, run the development server:
+## Stack
+Next.js 16 (App Router) · Tailwind v4 · shadcn/ui · Supabase (Postgres + Auth) · Apify (Google Maps) · Resend (email).
 
+## Setup
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # fill in values (see below)
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Environment (`.env.local`)
+| Var | Purpose |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase client |
+| `SUPABASE_SERVICE_ROLE_KEY` | Webhook + cron ingest (no user session). Get from Supabase → API |
+| `APIFY_TOKEN` | Apify (free tier). `APIFY_ACTOR_ID` defaults to `compass/crawler-google-places` |
+| `RESEND_API_KEY` / `EMAIL_FROM` | Email send. **Must be a verified domain** — gmail.com is rejected |
+| `EMAIL_SENDER_ADDRESS` | Physical postal address for the CAN-SPAM footer (required to be compliant) |
+| `CRON_SECRET` | Auth for `/api/cron/sync` when called manually |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How it works
+- **Scrape** → `Start New Scrape` inserts a `scrapes` row and starts an Apify run async.
+- **Ingest** → results are classified into buckets (no_website / social_only / has_website, spec §3), routed to a channel (spec §2 + region rules §7), deduped on `(business_name, address)`, and written to `leads`.
+  - **Local**: `ScrapeSync` auto-polls every 20s (+ manual Sync button).
+  - **Prod**: Apify webhook `/api/webhooks/apify` + hourly Vercel Cron `/api/cron/sync` (both need `SUPABASE_SERVICE_ROLE_KEY`).
+- **Outreach** (both modes):
+  - *Manual* — Copy message / WhatsApp deep link / Email draft / open social, then **Mark contacted** (logs to `outreach`).
+  - *Auto* — **Send via Resend** (sends + logs + marks contacted). Strict regions (GDPR/CASL) confirm first.
+- **Templates** — `no_website_{en,fr,ar}` + `outdated_website_en`, auto-picked by bucket + market language; editable in-app (Templates dialog). Placeholders: `[Business Name] [City] [Category] [Website] [Your Name]`.
+- **Export** — `Export CSV` (`/api/export/leads`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Deploy (Vercel)
+1. Push to GitHub, import in Vercel.
+2. Add all env vars (set `NEXT_PUBLIC_APP_URL` to the prod https URL so the Apify webhook is attached).
+3. `vercel.json` registers the cron (hobby plan = daily; Pro allows more frequent).
 
-## Learn More
+## Before sending real email
+1. Verify a domain at <https://resend.com/domains>, set `EMAIL_FROM` to an address on it.
+2. Set `EMAIL_SENDER_ADDRESS` to your real postal address.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> Outreach laws differ by market (CAN-SPAM / GDPR / CASL). This app surfaces a per-country compliance badge; verify current rules before sending at scale. Not legal advice.
