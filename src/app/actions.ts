@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { startActorRun } from "@/lib/apify";
 import { ingestScrape, type IngestResult } from "@/lib/ingest";
-import type { LeadStatus } from "@/lib/constants";
+import { sendLeadEmail, emailConfigured } from "@/lib/email";
+import type { Channel, LeadStatus } from "@/lib/constants";
 
 /** Update a lead's pipeline status and/or notes. Used by the lead drawer. */
 export async function updateLead(
@@ -26,6 +27,72 @@ export interface StartScrapeInput {
   maxResults: number;
   onlyNoWebsite: boolean;
   includeOutdated: boolean;
+}
+
+/**
+ * Log a manual outreach touch (WhatsApp / DM / call / copied email) and move
+ * the lead to "contacted". This is the human-in-the-loop path — required.
+ */
+export async function logOutreach(
+  leadId: string,
+  channel: Channel,
+  opts: { template?: string; outcome?: string } = {},
+) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("outreach").insert({
+    lead_id: leadId,
+    channel,
+    template: opts.template ?? null,
+    outcome: opts.outcome ?? "sent",
+  });
+  if (error) return { ok: false, error: error.message };
+
+  await supabase
+    .from("leads")
+    .update({ status: "contacted" })
+    .eq("id", leadId)
+    .eq("status", "new"); // don't downgrade further-along leads
+
+  revalidatePath("/");
+  return { ok: true };
+}
+
+/**
+ * Auto-send an email via Resend, log it, and mark the lead contacted.
+ * The manual channels stay available regardless — this is the optional
+ * auto-send mode. Caller (drawer) warns for strict regions before sending.
+ */
+export async function sendEmailToLead(
+  leadId: string,
+  subject: string,
+  body: string,
+) {
+  if (!emailConfigured()) {
+    return { ok: false, error: "Email not configured (RESEND_API_KEY / EMAIL_FROM)" };
+  }
+
+  const supabase = await createClient();
+  const { data: lead, error: leadErr } = await supabase
+    .from("leads")
+    .select("id, email, business_name")
+    .eq("id", leadId)
+    .single();
+
+  if (leadErr || !lead) return { ok: false, error: "Lead not found" };
+  if (!lead.email) return { ok: false, error: "Lead has no email address" };
+
+  const res = await sendLeadEmail({ to: lead.email, subject, body });
+  if (!res.ok) return { ok: false, error: res.error };
+
+  await supabase.from("outreach").insert({
+    lead_id: leadId,
+    channel: "email",
+    outcome: "sent",
+  });
+  await supabase.from("leads").update({ status: "contacted" }).eq("id", leadId);
+
+  revalidatePath("/");
+  return { ok: true, id: res.id };
 }
 
 /** Insert a scrape row and kick off the Apify actor run (async). */

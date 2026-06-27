@@ -24,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { updateLead } from "@/app/actions";
+import { updateLead, sendEmailToLead, logOutreach } from "@/app/actions";
 import {
   BUCKET_BADGE,
   BUCKET_LABELS,
@@ -32,6 +32,7 @@ import {
   LEAD_STATUSES,
   STATUS_LABELS,
   complianceForCountry,
+  type Channel,
   type LeadBucket,
   type LeadStatus,
 } from "@/lib/constants";
@@ -98,6 +99,42 @@ export function LeadDrawer({
   function copyMessage() {
     navigator.clipboard.writeText(message);
     toast.success("Message copied");
+  }
+
+  const subject = `Quick idea for ${lead.business_name}`;
+
+  function sendEmail() {
+    if (!lead) return;
+    if (
+      !compliance.emailDefault &&
+      !window.confirm(
+        `${compliance.law}: cold email is restricted in this market. Send anyway?`,
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const res = await sendEmailToLead(lead.id, subject, message);
+      if (res.ok) {
+        toast.success("Email sent");
+        router.refresh();
+      } else {
+        toast.error(res.error ?? "Send failed");
+      }
+    });
+  }
+
+  function markContacted() {
+    if (!lead) return;
+    startTransition(async () => {
+      const res = await logOutreach(lead.id, (lead.channel as Channel) ?? "whatsapp");
+      if (res.ok) {
+        toast.success("Logged — marked contacted");
+        router.refresh();
+      } else {
+        toast.error(res.error ?? "Failed to log");
+      }
+    });
   }
 
   return (
@@ -190,8 +227,9 @@ export function LeadDrawer({
               className="text-sm"
             />
 
+            {/* Manual channels (always available) */}
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={copyMessage}>
+              <Button size="sm" variant="outline" onClick={copyMessage}>
                 Copy message
               </Button>
               {waLink && (
@@ -209,7 +247,7 @@ export function LeadDrawer({
                   href={mailtoLink}
                   className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
                 >
-                  Email
+                  Email draft
                 </a>
               )}
               {social && (
@@ -223,8 +261,27 @@ export function LeadDrawer({
                 </a>
               )}
             </div>
+
+            {/* Auto-send + logging */}
+            <div className="flex flex-wrap items-center gap-2">
+              {lead.email && (
+                <Button size="sm" onClick={sendEmail} disabled={pending}>
+                  Send via Resend
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={markContacted}
+                disabled={pending}
+              >
+                Mark contacted
+              </Button>
+            </div>
             <p className="text-xs text-muted-foreground">
-              Edit the message before sending. [Your Name] is left for you to fill.
+              Manual: copy / WhatsApp / open social, then “Mark contacted”.
+              Auto: “Send via Resend” emails + logs in one click
+              {compliance.emailDefault ? "" : " (warns first in strict regions)"}.
             </p>
           </div>
 
